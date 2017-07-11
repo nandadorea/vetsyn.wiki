@@ -1,6 +1,7 @@
 
 VETSYN - introductory tutorial - DATA TO BE MONITORED WEEKLY
 ========================================================
+> **new as of 2017-07-11 save formulas directly in the syndromic object. See the impact for the EWMA, SHEW and CUSUM functions below.**
 
 # Getting started with the package
 
@@ -237,6 +238,18 @@ The function is set to provide a great number of regression models, but some wil
 
 The main goal is to identify a regression model that works well with the temporal effects found in your data (or possibly determine that a parametric model is not needed).
 
+**once you define which temporal effects are present in each syndrome we recommend you save that information in the slot @formula. **
+
+## @formula
+Use a list to save the temporal effects that should be modeled for each syndrome. For instance, if a syndromic object has 5 syndromes, and you have decided which is the mest temporal regression model for syndromes 2 and 3, but the others do not need pre-processing to remove temporal effects, then use:
+
+_my.syndromicD@formula <- list(NA,_
+                              _y~trend+sin+cos+dow,_
+                              _y~sin+cos+AR1+AR2+AR3+AR4+AR5+AR6+AR7,_
+                              _NA,NA)_
+
+The first element (y above) can be named anything, but all other elements bust be available in the @dates object (except for _trend, sin, cos, and AR components_, which the vetsyn package will create for you)
+
 
 ## Cleaning baseline
 
@@ -246,6 +259,7 @@ The parametric version requires the user to provide a regression family and a re
 
 It is not uncommon that the different syndromes in the syndromic object will have different characteristics, and therefore demand varied models. Therefore, the user should apply *clean_baseline* listing out which specific syndromic groups are targetted. If no syndromic group is specified, the process will be appplied to all columns in the _@observed_.
 
+You can provide a formula to be used, or use the formulas saved on the syndromic object directly. If you choose to provide different formulas, you will need to provide a list with as many elements as the number of syndromes in the syndromic object, even if not all of them are being evaluated. Formulas must always be provided as a list, and in the formula notation adopted in R. See examples below. 
 
 ```{r baseline}
 
@@ -254,12 +268,13 @@ It is not uncommon that the different syndromes in the syndromic object will hav
     ##when a user does not specify, the default formula for regression is
           ##"trend+sin+cos"
 
-my.syndromic2 <- clean_baseline(my.syndromic)
+my.syndromic2 <- clean_baseline(my.syndromic,
+                    formula=list(y~trend+month)
 
 #a more realistic, still simple example
 my.syndromic <- clean_baseline(my.syndromic, 
                                 syndromes="Musculoskeletal", 
-                                formula="trend+sin+cos",
+                                formula=list(week~trend+sin+cos),
                                 limit=0.99)
 
 
@@ -408,6 +423,8 @@ All the arguments that can be provided to the function are listed below. Most of
 The step of retrospective evaluation should have identified the best method to model the temporal effects in the data: none needed; differencing (when temporal effects are very small or restricted to day-of-week effect); or regression methods. 
 
 Here the argument **_pre-proces_** allows the user to set a pre-processing method to be applid to the data before the EWMA is applied. set to *"FALSE"* to supress any pre-processing, to *"diff"* to use differencing (and then set an appropriate _diff.window_), or to use a GLM regression model set _pre-process_ to *glm* and _family_ to *nbinom*, *poisson* or *gaussian*. then also set an appropriate regression _formula_. See the examples below.
+You can provide the pre-processing method as a single value, or a vector with the method to be used for each of the syndromes in the syndromic object. See examples below.
+You can provide a formula to be used, or use the formulas saved on the syndromic object directly. If you choose to provide different formulas, you will need to provide a list with as many elements as the number of syndromes in the syndromic object, even if not all of them are being evaluated. Formulas must always be provided as a list, and in the formula notation adopted in R. See examples below. 
 
 Note that the user can set the function *ewma_synd()* to correct the baseline, or if the outbreak-free baseline has already been constructed using another algorithm (in this tutorial the Holt-Winters) then it just continues to use the data in _@baseline_ as training an dthe data in _@observed_ is evaluated for detection. 
 
@@ -432,12 +449,17 @@ Note that for the example in this tutorial the Holt-Winters has indeed been used
 #           pre.process=FALSE,
 #           diff.window=4,
 #           family="poisson",
-#           formula="trend+sin+cos",
+#           formula=NULL,
 #           frequency=52)
 
 
-my.syndromic <- ewma_synd(x=my.syndromic,
-                          syndrome="Musculoskeletal",
+my.syndromicW <- raw_to_syndromicW (id=SubmissionID,
+                                     syndromes.var=Syndrome,
+                                     dates.var=DateofSubmission,
+                                     date.format="%d/%m/%Y",
+                                     data=lab.daily)
+my.syndromicW <- ewma_synd(x=my.syndromicW,
+                          syndromes="Musculoskeletal",
                           evaluate.window=10,
                           baseline.window=104,
                           lambda=0.2,
@@ -447,11 +469,13 @@ my.syndromic <- ewma_synd(x=my.syndromic,
                           alarm.dim=2,
                           pre.process="glm",
                           family="nbinom",
-                          formula="trend+sin+cos",
+                          formula=list(week~trend+sin+cos),
                           frequency=52)
 
-my.syndromic <- ewma_synd(x=my.syndromic,
-                           syndrome= c(1,2,4,5),
+my.syndromicW@formula <- list(NA,week~trend+sin+cos,
+                              week~trend+sin+cos,NA,NA)
+my.syndromicW <- ewma_synd(x=my.syndromicW,
+                           syndromes= c(1,2,4,5),
                            evaluate.window=10,
                            baseline.window=104,
                            lambda=0.2,
@@ -459,7 +483,7 @@ my.syndromic <- ewma_synd(x=my.syndromic,
                            guard.band=2,
                            correct.baseline=FALSE,
                            alarm.dim=2,
-                           pre.process="diff",
+                           pre.process=c(FALSE,"glm","glm","diff","diff"),
                            diff.window=4)
 
 dimnames(my.syndromic@alarms)
@@ -481,8 +505,13 @@ This applied the x bar charts from the package _{qcc}_, which can be coupled wit
 ```{r shew}
 
 
-my.syndromic <- shew_synd(x=my.syndromic,
-                          syndrome="Musculoskeletal",
+my.syndromicW <- raw_to_syndromicW (id=SubmissionID,
+                                     syndromes.var=Syndrome,
+                                     dates.var=DateofSubmission,
+                                     date.format="%d/%m/%Y",
+                                     data=lab.daily)
+my.syndromicW <- shew_synd(x=my.syndromicW,
+                          syndromes="Musculoskeletal",
                           evaluate.window=10,
                           baseline.window=104,
                           limit.sd=c(2.5,3,3.5),
@@ -490,20 +519,23 @@ my.syndromic <- shew_synd(x=my.syndromic,
                           correct.baseline=FALSE,
                           alarm.dim=3,
                           pre.process="glm",
-                          family="nbinom",
-                          formula="trend+sin+cos",
+                          family="poisson",
+                          formula=list(week~trend+sin+cos),
                           frequency=52)
 
-my.syndromic <- shew_synd(x=my.syndromic,
-                           syndrome= c(1,2,4,5),
+my.syndromicW@formula <- list(NA,week~trend+sin+cos,
+                              week~trend+sin+cos,NA,NA)
+
+my.syndromicW <- shew_synd(x=my.syndromicW,
+                           syndromes= c(1,2,4,5),
                            evaluate.window=10,
                            baseline.window=104,
                            limit.sd=c(2.5,3,3.5),
                            guard.band=2,
                            correct.baseline=FALSE,
                            alarm.dim=3,
-                           pre.process="diff",
-                           diff.window=4)
+                           pre.process=c(FALSE,"glm","glm","diff","diff"),
+                           diff.window=4) 
 
 dimnames(my.syndromic@alarms)
 ```
@@ -516,7 +548,13 @@ This applied the cumulative sums chart (CUSUM) from the package _{qcc}_, which c
 ```{r cusum}
 
 
-my.syndromic <- cusum_synd(x=my.syndromic,
+my.syndromicW <- raw_to_syndromicW (id=SubmissionID,
+                                     syndromes.var=Syndrome,
+                                     dates.var=DateofSubmission,
+                                     date.format="%d/%m/%Y",
+                                     data=lab.daily)
+my.syndromicW <- cusum_synd(x=my.syndromicW,
+                          syndromes="Musculoskeletal",
                           evaluate.window=10,
                           baseline.window=104,
                           limit.sd=c(2.5,3,3.5),
@@ -525,8 +563,22 @@ my.syndromic <- cusum_synd(x=my.syndromic,
                           alarm.dim=4,
                           pre.process="glm",
                           family="nbinom",
-                          formula="trend+sin+cos",
+                          formula=list(week~trend+sin+cos),
                           frequency=52)
+                          
+my.syndromicW@formula <- list(NA,week~trend+sin+cos,
+                              week~trend+sin+cos,NA,NA)
+
+my.syndromicW <- cusum_synd(x=my.syndromicW,
+                           syndromes= c(1,2,4,5),
+                           evaluate.window=10,
+                           baseline.window=104,
+                           limit.sd=c(2.5,3,3.5),
+                           guard.band=2,
+                           correct.baseline=FALSE,
+                           alarm.dim=4,
+                           pre.process=c(FALSE,"glm","glm","diff","diff"),
+                           diff.window=4)
 
 
 #diff would result in negative numbers for cusum
@@ -551,6 +603,7 @@ In this example the last observation in the _my.syndromic_ we constructed earlie
 
 By default, the function compares the dates of the data already in the _syndromic_ object with those in the new dataset, and extracts data *only for new dates*. If the user has reason to believe that the new dataset may contain updates of the data form the previous time point, then they should set _replace.date_ to *TRUE*, and all data from the updating dataset will be read and recorded in the _syndromic_ object, over-writing old observations. 
  
+**please note that update-syndromic is meant to be an update to the raw_to_syndromic function. If you used a custom @dates data.frame, this function will not work.** In this case you will have to update everything manually. I fyou have questions, just write to vetsyn@datadrivensurveillance.org.
 
 ```{r online}
 data(lab.daily.update)
