@@ -1,5 +1,5 @@
 # **Welcome to the vetsyn package!**
-**new as of 2017-07-11** save formulas directly in the syndromic object. See the impact for the EWMA, SHEW and CUSUM functions below.
+> **new as of 2017-07-11 save formulas directly in the syndromic object. See the impact for the EWMA, SHEW and CUSUM functions below.**
 
 
 The **tutorial below** is part of the package, and should help guide you through the use of the package.
