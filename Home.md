@@ -4,6 +4,8 @@
 
 The **tutorial below** is part of the package, and should help guide you through the use of the package.
 
+(See the "vetsyn workflow" scheme for an overview of the steps explained below)
+
 We intend to keep the package in GitHub in order to encourage collaboration. Users are encouraged to contribute and suggest any changes in the code they see fit. But you can also simply use the package as you do with packages download from CRAN, following the instructions below.
 
 ## Install and load the package:
