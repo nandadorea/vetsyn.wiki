@@ -1,1 +1,1 @@
-![vetsyn_flow](https://github.com/nandadorea/vetsyn/inst/vetsyn_workflow.png)
+![vetsyn_flow](http://datadrivensurveillance.org/wp-content/uploads/2018/06/vetsyn_workflow.png)
