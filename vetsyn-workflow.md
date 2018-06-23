@@ -1,1 +1,1 @@
-![](vetsyn/inst/vetsyn_workflow.png)
+![](https://github.com/nandadorea/vetsyn/inst/vetsyn_workflow.png)
